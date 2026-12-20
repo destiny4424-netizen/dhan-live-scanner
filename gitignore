@@ -1,0 +1,16 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Runtime caches, tokens & logs
+.dhan_cache/
+logs/
+*.log
+*.csv
