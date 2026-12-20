@@ -1,0 +1,16 @@
+[Unit]
+Description=DhanHQ v2 Live 10-Minute Intraday Scanner (with Auto Token Renewal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/dhan-live-scanner
+EnvironmentFile=/opt/dhan-live-scanner/.env
+ExecStart=/opt/dhan-live-scanner/venv/bin/gunicorn --workers 1 --threads 4 --bind 0.0.0.0:8000 app:app
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
