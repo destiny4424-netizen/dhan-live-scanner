@@ -11,6 +11,11 @@ Supports two official auto-renewal flows:
    GET https://api.dhan.co/v2/RenewToken
    Extends an active Dhan Web token by another 24 hours before expiry.
 
+Shared token (default when available): on the droplet that also runs the Handral Trading Desk and the Meridian
+scanner, the token they keep (Meridian's settings.json) is borrowed and this app never makes or renews one.
+Dhan keeps one token per account, so a token made here cancels theirs (21 Dec 2026: the desk's token was
+rejected with 808 after this app generated its own). DHAN_TOKEN_SOURCE=own restores the flows below.
+
 Persists the active token and expiry metadata to `.dhan_cache/token_state.json`
 (with restrictive 0600 file permissions on Linux).
 """
@@ -24,7 +29,7 @@ import os
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
@@ -87,6 +92,35 @@ class DhanTokenManager:
         self._method: str = "NONE"
         self._last_error: Optional[str] = None
         self._load_initial_state()
+
+    def _shared_paths(self) -> List[Path]:
+        return [Path(p) for p in (self.settings.dhan_shared_settings or "").split(os.pathsep) if p.strip()]
+
+    def shared_keys(self) -> Optional[Tuple[str, str, str]]:
+        """(client id, token, file) from the Trading Desk / Meridian, or None when this app manages its own token.
+        In "auto", the shared file being there is enough: even if it can't be read right now, nothing is generated
+        here (that would cancel the desk's token)."""
+        mode = self.settings.dhan_token_source
+        if mode == "own":
+            return None
+        found = None
+        for p in self._shared_paths():
+            if not p.exists():
+                continue
+            found = found or str(p)
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if isinstance(d, dict) and d.get("access_token"):
+                return str(d.get("client_id") or "").strip(), str(d["access_token"]).strip(), str(p)
+        if found or mode == "shared":
+            return "", "", found or ""
+        return None
+
+    @property
+    def shared(self) -> bool:
+        return self.shared_keys() is not None
 
     @property
     def has_totp_credentials(self) -> bool:
@@ -209,6 +243,22 @@ class DhanTokenManager:
     def get_valid_token(self, force_refresh: bool = False) -> str:
         """Return a valid Dhan access token, auto-renewing if needed."""
         with self._lock:
+            sk = self.shared_keys()
+            if sk is not None:                         # borrowed: never generated or renewed here
+                cid, tok, where = sk
+                if not tok:
+                    self._last_error = ("Waiting for the Trading Desk's Dhan token"
+                                        + (f" ({where} has none yet)" if where else "") + ".")
+                    raise RuntimeError(self._last_error)
+                if cid:
+                    self.settings.dhan_client_id = cid
+                if tok != self._token:
+                    self._token, self._renewed_at = tok, _now_ist()
+                    self._expires_at = parse_expiry_time(None, tok)
+                self._method = "SHARED"
+                self._last_error = ("Dhan rejected the shared token; the Trading Desk logs in again by itself "
+                                    "(nothing is generated here)." if force_refresh else None)
+                return self._token
             if not self.settings.dhan_client_id:
                 raise RuntimeError("Missing DHAN_CLIENT_ID in .env")
 
@@ -257,7 +307,7 @@ class DhanTokenManager:
                 else None
             )
             return {
-                "auto_renew_mode": "PIN+TOTP" if self.has_totp_credentials else ("RENEW_TOKEN" if self._token else "UNCONFIGURED"),
+                "auto_renew_mode": "SHARED (Trading Desk / Meridian)" if self._method == "SHARED" else "PIN+TOTP" if self.has_totp_credentials else ("RENEW_TOKEN" if self._token else "UNCONFIGURED"),
                 "last_method": self._method,
                 "expires_at": self._expires_at.strftime("%Y-%m-%d %H:%M IST") if self._expires_at else None,
                 "renewed_at": self._renewed_at.strftime("%Y-%m-%d %H:%M IST") if self._renewed_at else None,

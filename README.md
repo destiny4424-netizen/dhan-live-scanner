@@ -2,6 +2,17 @@
 
 Deployable intraday equity scanner for NSE using your **DhanHQ v2 API credentials** with **automatic 24/7 token renewal**, built for a **DigitalOcean Droplet** with your whitelisted static IP.
 
+## Dhan token on the shared droplet (important)
+Dhan keeps **one access token per account**: making a new one (PIN+TOTP, or on web.dhan.co) cancels the old one.
+On the droplet that also runs the Handral Trading Desk and the Meridian scanner, this app therefore **borrows their
+token** (`/var/lib/orderblock-scanner/settings.json`, re-read whenever it changes) and never generates or renews one.
+The Trading Desk keeps it alive (renewal, and automatic login with PIN + TOTP when Dhan rejects it).
+On 21 Dec 2026 a token generated here cancelled the desk's ("808 Authentication Failed").
+
+- `DHAN_TOKEN_SOURCE=auto` (default): borrow the shared token when that file exists; otherwise use the flows below.
+- `DHAN_TOKEN_SOURCE=own`: always this app's own PIN+TOTP / RenewToken flow (only on a machine with no other Dhan app).
+- `DHAN_SHARED_SETTINGS`: other file(s) to borrow from, separated by `:`.
+
 ## Key Features
 - **Automatic Dhan Token Renewal**:
   - **Recommended (PIN + TOTP):** Set `DHAN_CLIENT_ID`, `DHAN_PIN`, and `DHAN_TOTP_SECRET` in `.env`. Automatically calls `POST https://auth.dhan.co/app/generateAccessToken` using `pyotp` whenever the token is within 6 hours of expiry (or on auth failure / server reboot).
