@@ -369,13 +369,13 @@
     }
 
     async function fetchState() {
-      try { const res = await fetch("/api/state"); currentState = await res.json(); renderState(); } catch (e) {}
+      try { const res = await fetch("/api/state"); if (res.status === 401) { location.href = "/login"; return; } currentState = await res.json(); renderState(); } catch (e) {}
     }
 
     async function triggerScan() {
       const btn = document.getElementById("scanBtn");
       btn.disabled = true; btn.textContent = "Scanning...";
-      try { const res = await fetch("/api/scan", { method: "POST" }); currentState = await res.json(); renderState(); }
+      try { const res = await fetch("/api/scan", { method: "POST" }); if (res.status === 401) { location.href = "/login"; return; } currentState = await res.json(); renderState(); }
       finally { btn.disabled = false; btn.textContent = "Scan Now"; }
     }
 
