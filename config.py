@@ -47,6 +47,14 @@ class Settings:
     dhan_access_token: str = field(default_factory=lambda: os.getenv("DHAN_ACCESS_TOKEN", "").strip())
     dhan_pin: str = field(default_factory=lambda: os.getenv("DHAN_PIN", "").strip())
     dhan_totp_secret: str = field(default_factory=lambda: os.getenv("DHAN_TOTP_SECRET", "").strip())
+    # Where the Dhan token comes from. "auto" (default): borrow the token of the Handral Trading Desk / Meridian
+    # scanner on this droplet when its settings file is there, and never make or renew one here (a new token made
+    # here cancels theirs: Dhan keeps one token per account). "own": this app's PIN+TOTP / RenewToken flow.
+    # "shared": only ever the shared token.
+    dhan_token_source: str = field(default_factory=lambda: os.getenv("DHAN_TOKEN_SOURCE", "auto").strip().lower())
+    dhan_shared_settings: str = field(default_factory=lambda: os.getenv(
+        "DHAN_SHARED_SETTINGS",
+        os.pathsep.join(["/var/lib/orderblock-scanner/settings.json", "/root/.orderblock-scanner/settings.json"])))
     token_refresh_buffer_minutes: int = field(
         default_factory=lambda: max(15, int(os.getenv("TOKEN_REFRESH_BUFFER_MINUTES", "360")))
     )

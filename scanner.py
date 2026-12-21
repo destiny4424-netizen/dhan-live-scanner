@@ -732,7 +732,7 @@ class DhanIntradayScanner:
         return hc_list, sent
 
     def keep_token_alive(self) -> Dict[str, Any]:
-        if not self.settings.demo_mode and self.settings.dhan_client_id:
+        if not self.settings.demo_mode and (self.settings.dhan_client_id or self.token_manager.shared):
             try:
                 self.token_manager.get_valid_token(force_refresh=False)
             except Exception as exc:
