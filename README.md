@@ -13,6 +13,19 @@ On 21 Dec 2026 a token generated here cancelled the desk's ("808 Authentication 
 - `DHAN_TOKEN_SOURCE=own`: always this app's own PIN+TOTP / RenewToken flow (only on a machine with no other Dhan app).
 - `DHAN_SHARED_SETTINGS`: other file(s) to borrow from, separated by `:`.
 
+## Password for the dashboard
+The dashboard on port 8000 is open to anyone unless you set a password. Add to `.env`, then restart:
+```
+DASHBOARD_PASSWORD=choose-a-long-password
+```
+```
+systemctl restart dhan-scanner
+```
+- Every page and button then needs a sign-in (lasts 30 days on that phone; `/logout` signs out).
+- `curl 127.0.0.1:8000/health` on the droplet still works without it.
+- 8 wrong passwords from one address lock it out for 15 minutes.
+- Leave it empty for no password (as before).
+
 ## Key Features
 - **Automatic Dhan Token Renewal**:
   - **Recommended (PIN + TOTP):** Set `DHAN_CLIENT_ID`, `DHAN_PIN`, and `DHAN_TOTP_SECRET` in `.env`. Automatically calls `POST https://auth.dhan.co/app/generateAccessToken` using `pyotp` whenever the token is within 6 hours of expiry (or on auth failure / server reboot).

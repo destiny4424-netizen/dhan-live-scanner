@@ -16,6 +16,7 @@ from typing import Any, Dict
 
 from flask import Flask, jsonify, render_template, Response
 
+import auth
 from config import Settings
 from scanner import DhanIntradayScanner, is_nse_market_open, now_ist
 
@@ -24,6 +25,7 @@ logger = logging.getLogger("dhan_web")
 settings = Settings()
 scanner = DhanIntradayScanner(settings)
 app = Flask(__name__, static_folder="static", template_folder="templates")
+auth.setup(app, settings.cache_dir)                      # DASHBOARD_PASSWORD in .env: sign-in needed
 
 _state_lock = threading.Lock()
 _scan_running = False
